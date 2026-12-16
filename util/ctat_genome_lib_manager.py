@@ -112,6 +112,9 @@ def main():
     p.add_argument("--force", action="store_true", help="reinstall even if this release is installed")
     p.add_argument("--no_keep_previous", action="store_true",
                    help="remove an existing ctat_mutation_lib/ instead of keeping it")
+    p.add_argument("--no_cravat", action="store_true",
+                   help="do not install the OpenCRAVAT annotation bundle (4 GB download); "
+                   "then run ctat_mutations with --no_cravat")
     p.add_argument("--no_carry_over_cosmic", action="store_true",
                    help="do not copy a COSMIC vcf from an existing ctat_mutation_lib/ into the new one")
 
@@ -311,7 +314,8 @@ def cmd_status(lib, args):
         rel = components.get("mutation_lib", {}).get("release", "installed (release unknown)")
         cosmic = "with COSMIC" if os.path.exists(os.path.join(mut_dir, "cosmic.vcf.gz")) else "without COSMIC"
         integrated = os.path.exists(os.path.join(mut_dir, "refGene.sort.bed.gz.tbi"))
-        print("  mutation lib: {} ({}{})".format(rel, cosmic, "" if integrated else ", NOT integrated"))
+        cravat = "" if os.path.isdir(os.path.join(mut_dir, "cravat")) else ", no OpenCRAVAT"
+        print("  mutation lib: {} ({}{}{})".format(rel, cosmic, cravat, "" if integrated else ", NOT integrated"))
     else:
         print("  mutation lib: not installed  (install-mutation-lib)")
     if catalog and os.path.isdir(mut_dir):
@@ -600,7 +604,26 @@ def cmd_install_mutation_lib(lib, args):
 
         integrate_mutation_lib(lib, mut_dir, args.CPU)
 
+        ## OpenCRAVAT annotation bundle (ctat_mutation_lib/cravat/): reuse the installed one if it is the same
+        cravat_entry = rel.get("cravat")
+        cravat_md5 = None
+        reuse_cravat = False
+        if cravat_entry and not args.no_cravat:
+            cravat_md5 = cravat_entry["md5"]
+            reuse_cravat = (not args.force and installed.get("cravat_md5") == cravat_md5
+                            and os.path.isdir(os.path.join(old_mut_dir, "cravat")))
+            if not reuse_cravat:
+                cravat_tarball = fetch(args, cravat_entry, os.path.join(lib.work_dir, "downloads"))
+                logger.info("unpacking {} (takes a while)".format(cravat_tarball))
+                safe_extract(cravat_tarball, mut_dir, "cravat")
+                os.unlink(cravat_tarball)
+        elif args.no_cravat:
+            logger.info("not installing OpenCRAVAT (--no_cravat): run ctat_mutations with --no_cravat")
+
         ## swap in
+        if reuse_cravat:
+            logger.info("keeping the installed OpenCRAVAT bundle (same release)")
+            os.rename(os.path.join(old_mut_dir, "cravat"), os.path.join(mut_dir, "cravat"))
         if os.path.exists(old_mut_dir):
             if args.no_keep_previous:
                 trash = old_mut_dir + ".removing.{}".format(timestamp())
@@ -620,7 +643,8 @@ def cmd_install_mutation_lib(lib, args):
             os.unlink(tarball)  # the downloaded copy
 
         info = {"release": release_name, "previous": prev,
-                "cosmic": os.path.exists(os.path.join(old_mut_dir, "cosmic.vcf.gz"))}
+                "cosmic": os.path.exists(os.path.join(old_mut_dir, "cosmic.vcf.gz")),
+                "cravat_md5": cravat_md5 if os.path.isdir(os.path.join(old_mut_dir, "cravat")) else None}
         if rel.get("tarball", {}).get("md5"):
             info["tarball_md5"] = rel["tarball"]["md5"]
         lib.record("mutation_lib", info, "install-mutation-lib")
