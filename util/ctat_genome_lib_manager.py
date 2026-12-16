@@ -113,7 +113,8 @@ def main():
     p.add_argument("--no_keep_previous", action="store_true",
                    help="remove an existing ctat_mutation_lib/ instead of keeping it")
     p.add_argument("--skip", action="append", default=[], metavar="NAME",
-                   help="do not install this optional part of the release (eg. cravat_v3); repeatable")
+                   help="do not install this optional part of the release (eg. cravat_v3); repeatable. "
+                   "'status' after an install, or an unknown name, lists the parts")
     p.add_argument("--no_carry_over_cosmic", action="store_true",
                    help="do not copy a COSMIC vcf from an existing ctat_mutation_lib/ into the new one")
 
@@ -313,7 +314,8 @@ def cmd_status(lib, args):
         rel = components.get("mutation_lib", {}).get("release", "installed (release unknown)")
         cosmic = "with COSMIC" if os.path.exists(os.path.join(mut_dir, "cosmic.vcf.gz")) else "without COSMIC"
         integrated = os.path.exists(os.path.join(mut_dir, "refGene.sort.bed.gz.tbi"))
-        extras = sorted(components.get("mutation_lib", {}).get("extras", {}).keys())
+        extras = components.get("mutation_lib", {}).get("parts",
+                                                           sorted(components.get("mutation_lib", {}).get("extras", {})))
         print("  mutation lib: {} ({}{}{})".format(rel, cosmic, "; with " + ", ".join(extras) if extras else "",
                                                   "" if integrated else ", NOT integrated"))
     else:
@@ -563,11 +565,17 @@ def cmd_install_mutation_lib(lib, args):
         if not rel:
             raise ManagerError("no mutation lib release '{}' for {} in the catalog".format(release_name, lib.build))
 
-    extra_names = [e["name"] for e in rel.get("extras", [])]
-    unknown = set(args.skip) - set(extra_names)
+    ## an optional part can be several files (eg. a vcf and its index), given by entries with the same "part";
+    ## an entry without "part" is a part by itself. --skip names parts, so a file is never installed without
+    ## the rest of its part.
+    part_names = []
+    for e in rel.get("extras", []):
+        if extra_part(e) not in part_names:
+            part_names.append(extra_part(e))
+    unknown = set(args.skip) - set(part_names)
     if unknown:
         raise ManagerError("--skip {}: not a part of this release (parts: {})".format(
-            ", ".join(sorted(unknown)), ", ".join(extra_names) or "none"))
+            ", ".join(sorted(unknown)), ", ".join(part_names) or "none"))
 
     installed = lib.read_manifest().get("components", {}).get("mutation_lib", {})
     if (installed.get("release") == release_name and os.path.isdir(lib.file("ctat_mutation_lib"))
@@ -616,12 +624,17 @@ def cmd_install_mutation_lib(lib, args):
         extras = rel.get("extras", [])
         installed_extras = installed.get("extras", {})
         extras_md5 = {}
+        parts_installed = []
         reuse = []
         for extra in extras:
-            name, dest = extra["name"], extra["dest"]
-            if name in args.skip:
-                logger.info("not installing {} (--skip)".format(name))
+            name, dest, part = extra["name"], extra["dest"], extra_part(extra)
+            if part in args.skip:
+                logger.info("not installing {} (--skip {})".format(dest, part))
                 continue
+            if extra.get("note") and part not in parts_installed:
+                logger.info("{}: {}".format(part, extra["note"]))
+            if part not in parts_installed:
+                parts_installed.append(part)
             old_path = os.path.join(old_mut_dir, dest)
             if not args.force and installed_extras.get(name) == extra["md5"] and os.path.exists(old_path):
                 reuse.append(dest)
@@ -659,7 +672,7 @@ def cmd_install_mutation_lib(lib, args):
 
         info = {"release": release_name, "previous": prev,
                 "cosmic": os.path.exists(os.path.join(old_mut_dir, "cosmic.vcf.gz")),
-                "extras": extras_md5}
+                "extras": extras_md5, "parts": parts_installed}
         if rel.get("tarball", {}).get("md5"):
             info["tarball_md5"] = rel["tarball"]["md5"]
         lib.record("mutation_lib", info, "install-mutation-lib")
@@ -960,6 +973,10 @@ def join_resource(base, rel_path):
     if is_url(base):
         return base.rstrip("/") + "/" + rel_path
     return os.path.join(base, rel_path)
+
+
+def extra_part(extra):
+    return extra.get("part", extra["name"])
 
 
 def safe_extract(tarball, dest, required_top_dir):

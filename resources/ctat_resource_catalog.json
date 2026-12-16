@@ -2,51 +2,108 @@
   "catalog_format": 1,
   "updated": "2026-12-16",
   "about": "Releases of the CTAT genome libs and supplements, read by ctat-genome-lib-builder/util/ctat_genome_lib_manager.py. Paths are relative to https://data.broadinstitute.org/Trinity/CTAT_RESOURCE_LIB/",
-
   "genome_libs": {
     "GRCh38": {
       "latest": "GRCh38_gencode_v49_CTAT_lib_Dec152026",
       "releases": {
         "GRCh38_gencode_v49_CTAT_lib_Dec152026": {
-          "plug-n-play": {"path": "GRCh38_gencode_v49_CTAT_lib_Dec152026.plug-n-play.tar.gz", "md5": "032a3be28daaa2196bc7c58d9b47dcd8", "size": 44832298956},
-          "source": {"path": "GRCh38_gencode_v49_CTAT_lib_Dec152026.source.tar.gz", "md5": "9aa66040c424c98a5e9b2317a049721e", "size": 9212950232},
+          "plug-n-play": {
+            "path": "GRCh38_gencode_v49_CTAT_lib_Dec152026.plug-n-play.tar.gz",
+            "md5": "032a3be28daaa2196bc7c58d9b47dcd8",
+            "size": 44832298956
+          },
+          "source": {
+            "path": "GRCh38_gencode_v49_CTAT_lib_Dec152026.source.tar.gz",
+            "md5": "9aa66040c424c98a5e9b2317a049721e",
+            "size": 9212950232
+          },
           "fusion_annot_lib": "Dec152026"
         }
       }
     }
   },
-
   "fusion_annot_lib": {
     "species": "human",
     "latest": "Dec152026",
     "releases": {
       "Dec152026": {
-        "fusion_annot_lib": {"path": "FUSION_ANNOT_LIB/CTAT_HumanFusionLib.Dec152026.dat.gz", "md5": "6687609ef41b8a93e0396b49cf21533f", "size": 39848493},
-        "annot_filter_rule": {"path": "FUSION_ANNOT_LIB/AnnotFilterRule.Dec152026.pm", "md5": "cdc56bb7237c33e40e3dd6a938d9bb80", "size": 3534},
+        "fusion_annot_lib": {
+          "path": "FUSION_ANNOT_LIB/CTAT_HumanFusionLib.Dec152026.dat.gz",
+          "md5": "6687609ef41b8a93e0396b49cf21533f",
+          "size": 39848493
+        },
+        "annot_filter_rule": {
+          "path": "FUSION_ANNOT_LIB/AnnotFilterRule.Dec152026.pm",
+          "md5": "cdc56bb7237c33e40e3dd6a938d9bb80",
+          "size": 3534
+        },
         "source": "https://github.com/FusionAnnotator/CTAT_HumanFusionLib commit 719e52a",
         "notes": "DepMap 26Q3; Mitelman Oct 2026 recurrent aberrations; ChimerDB 4.1; COSMIC removed; annotations under older and current gene symbols"
       }
     }
   },
-
   "mutation_lib": {
     "GRCh38": {
-      "latest": "Dec2026",
+      "latest": "Dec2026b",
       "releases": {
         "Dec2026": {
-          "tarball": {"path": "MUTATION_LIB_SUPPLEMENT/GRCh38.mutation_lib_supplement.Dec2026.tar.gz", "md5": "cc5f0152f0a437a3abb34144f77ec787", "size": 2599821465},
+          "tarball": {
+            "path": "MUTATION_LIB_SUPPLEMENT/GRCh38.mutation_lib_supplement.Dec2026.tar.gz",
+            "md5": "cc5f0152f0a437a3abb34144f77ec787",
+            "size": 2599821465
+          },
           "extras": [],
           "notes": "dbSNP common, gnomAD (AF >= 0.001), REDIportal RNA editing, UCSC repeats; COSMIC not included"
+        },
+        "Dec2026b": {
+          "description": "Dec2026 with REDIportal v3 RNA-editing sites; optional parts: OpenCRAVAT 3 module library (cravat_v3), AlphaMissense (alphamissense). For ctat-mutations-DV.",
+          "tarball": {
+            "path": "MUTATION_LIB_SUPPLEMENT/GRCh38.mutation_lib_supplement.Dec2026b.tar.gz",
+            "md5": "71e3c5644edea999234be925caed7a7b",
+            "size": 2667673200
+          },
+          "extras": [
+            {
+              "name": "cravat_v3",
+              "type": "tar",
+              "dest": "cravat_v3",
+              "path": "MUTATION_LIB_SUPPLEMENT/cravat_v3.GRCh38.Dec2026.tar.gz",
+              "md5": "8b4ec215d123b8c11c75bc07f92f7aee",
+              "size": 5534199882,
+              "note": "OpenCRAVAT 3 module library, ~20 GB unpacked. CHASMplus and VEST are free for academic and non-commercial use only; commercial users should arrange a license with OpenCRAVAT (https://opencravat.org), or --skip cravat_v3 and run ctat-mutations-DV with --no_cravat."
+            },
+            {
+              "name": "alphamissense",
+              "type": "file",
+              "dest": "alphamissense.hg38.vcf.gz",
+              "path": "MUTATION_LIB_SUPPLEMENT/alphamissense.hg38.vcf.gz",
+              "md5": "a619b51cd1128d0ada0c267ce72b7ede",
+              "size": 651357563,
+              "note": "AlphaMissense (Cheng et al., Science 2023; zenodo.org/records/10813168), CC BY 4.0."
+            },
+            {
+              "name": "alphamissense_index",
+              "type": "file",
+              "dest": "alphamissense.hg38.vcf.gz.tbi",
+              "path": "MUTATION_LIB_SUPPLEMENT/alphamissense.hg38.vcf.gz.tbi",
+              "md5": "f76f8053dd8d541b309427c06e1c056e",
+              "size": 700553,
+              "part": "alphamissense"
+            }
+          ]
         }
       }
     }
   },
-
   "vif_lib": {
     "latest": "Jun2022",
     "releases": {
       "Jun2022": {
-        "virus_db": {"path": "VIRUS_INSERTION_FINDING_LIB_SUPPLEMENT/virus_db.nr.fasta", "md5": "49a759e084559dcafb99ae0068d57bca", "size": 11466595},
+        "virus_db": {
+          "path": "VIRUS_INSERTION_FINDING_LIB_SUPPLEMENT/virus_db.nr.fasta",
+          "md5": "49a759e084559dcafb99ae0068d57bca",
+          "size": 11466595
+        },
         "notes": "962 virus genomes"
       }
     }
