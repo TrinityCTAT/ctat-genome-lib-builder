@@ -658,6 +658,7 @@ def integrate_mutation_lib(lib, mut_dir, cpu):
     run_shell("{} {} > {}".format(sh_quote(os.path.join(mutlib_util, "gencode_gtf_to_bed.pl")),
                                   sh_quote(ref_gtf), sh_quote(unsorted_bed)))
     run_shell("LC_ALL=C sort -k 1,1 -k2,2g -k3,3g < {} > {}".format(sh_quote(unsorted_bed), sh_quote(sorted_bed)))
+    os.unlink(unsorted_bed)
     bgzip_and_index_bed(sorted_bed, cpu)
 
     mm2_idx = lib.file("ref_genome.fa.mm2")
