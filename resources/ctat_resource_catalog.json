@@ -35,7 +35,7 @@
       "releases": {
         "Dec2026": {
           "tarball": {"path": "MUTATION_LIB_SUPPLEMENT/GRCh38.mutation_lib_supplement.Dec2026.tar.gz", "md5": "cc5f0152f0a437a3abb34144f77ec787", "size": 2599821465},
-          "cravat": {"path": "MUTATION_LIB_SUPPLEMENT/cravat_lib/cravat.GRCh38.tar.bz2", "md5": "b84cfcabe4c5292bfcdabf9ad8121bfe", "size": 4206812822},
+          "extras": [],
           "notes": "dbSNP common, gnomAD (AF >= 0.001), REDIportal RNA editing, UCSC repeats; COSMIC not included"
         }
       }

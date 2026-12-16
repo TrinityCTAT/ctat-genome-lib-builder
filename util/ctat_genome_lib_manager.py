@@ -9,7 +9,7 @@ supplements, using the releases listed in the CTAT resource catalog
 
   status               what is installed, and what newer releases are available
   upgrade-fusion-lib   install the latest (or a given) CTAT human fusion annotation lib
-  install-mutation-lib install the CTAT mutation lib supplement (for ctat-mutations)
+  install-mutation-lib install the CTAT mutation lib supplement (for ctat-mutations-DV)
   install-vif-lib      install the virus insertion finding supplement (for CTAT-VirusIntegrationFinder)
 
 Every change is recorded in <genome_lib_dir>/ctat_genome_lib_manifest.json. Files that are replaced
@@ -18,9 +18,9 @@ are kept under <genome_lib_dir>/__lib_manager/previous/ (unless --no_keep_previo
 
 Uses only the python standard library. The external tools each command needs (perl, samtools,
 minimap2, STAR, blastn, bedtools, ...) are included in the Docker/Singularity images of the CTAT
-tool the supplement is for: run 'install-mutation-lib' with the ctat-mutations image and
-'install-vif-lib' with the CTAT-VirusIntegrationFinder image. 'upgrade-fusion-lib' works with the
-image of any CTAT fusion tool (STAR-Fusion, FusionInspector, CTAT-LR-fusion).
+tool the supplement is for: run 'install-mutation-lib' with the ctat-mutations-DV image,
+'install-vif-lib' with the CTAT-VirusIntegrationFinder image, and 'upgrade-fusion-lib' with the
+STAR-Fusion image.
 """
 
 import argparse
@@ -112,9 +112,8 @@ def main():
     p.add_argument("--force", action="store_true", help="reinstall even if this release is installed")
     p.add_argument("--no_keep_previous", action="store_true",
                    help="remove an existing ctat_mutation_lib/ instead of keeping it")
-    p.add_argument("--no_cravat", action="store_true",
-                   help="do not install the OpenCRAVAT annotation bundle (4 GB download); "
-                   "then run ctat_mutations with --no_cravat")
+    p.add_argument("--skip", action="append", default=[], metavar="NAME",
+                   help="do not install this optional part of the release (eg. cravat_v3); repeatable")
     p.add_argument("--no_carry_over_cosmic", action="store_true",
                    help="do not copy a COSMIC vcf from an existing ctat_mutation_lib/ into the new one")
 
@@ -314,8 +313,9 @@ def cmd_status(lib, args):
         rel = components.get("mutation_lib", {}).get("release", "installed (release unknown)")
         cosmic = "with COSMIC" if os.path.exists(os.path.join(mut_dir, "cosmic.vcf.gz")) else "without COSMIC"
         integrated = os.path.exists(os.path.join(mut_dir, "refGene.sort.bed.gz.tbi"))
-        cravat = "" if os.path.isdir(os.path.join(mut_dir, "cravat")) else ", no OpenCRAVAT"
-        print("  mutation lib: {} ({}{}{})".format(rel, cosmic, cravat, "" if integrated else ", NOT integrated"))
+        extras = sorted(components.get("mutation_lib", {}).get("extras", {}).keys())
+        print("  mutation lib: {} ({}{}{})".format(rel, cosmic, "; with " + ", ".join(extras) if extras else "",
+                                                  "" if integrated else ", NOT integrated"))
     else:
         print("  mutation lib: not installed  (install-mutation-lib)")
     if catalog and os.path.isdir(mut_dir):
@@ -563,6 +563,12 @@ def cmd_install_mutation_lib(lib, args):
         if not rel:
             raise ManagerError("no mutation lib release '{}' for {} in the catalog".format(release_name, lib.build))
 
+    extra_names = [e["name"] for e in rel.get("extras", [])]
+    unknown = set(args.skip) - set(extra_names)
+    if unknown:
+        raise ManagerError("--skip {}: not a part of this release (parts: {})".format(
+            ", ".join(sorted(unknown)), ", ".join(extra_names) or "none"))
+
     installed = lib.read_manifest().get("components", {}).get("mutation_lib", {})
     if (installed.get("release") == release_name and os.path.isdir(lib.file("ctat_mutation_lib"))
             and not args.force):
@@ -577,7 +583,7 @@ def cmd_install_mutation_lib(lib, args):
         tools.append("minimap2")
     if not os.path.exists(lib.file("ref_annot.gtf.mm2.splice.bed")):
         tools.append("k8")
-    require_tools(tools, "the ctat-mutations Docker/Singularity image")
+    require_tools(tools, "the ctat-mutations-DV Docker/Singularity image")
 
     lib.lock()
     try:
@@ -604,26 +610,35 @@ def cmd_install_mutation_lib(lib, args):
 
         integrate_mutation_lib(lib, mut_dir, args.CPU)
 
-        ## OpenCRAVAT annotation bundle (ctat_mutation_lib/cravat/): reuse the installed one if it is the same
-        cravat_entry = rel.get("cravat")
-        cravat_md5 = None
-        reuse_cravat = False
-        if cravat_entry and not args.no_cravat:
-            cravat_md5 = cravat_entry["md5"]
-            reuse_cravat = (not args.force and installed.get("cravat_md5") == cravat_md5
-                            and os.path.isdir(os.path.join(old_mut_dir, "cravat")))
-            if not reuse_cravat:
-                cravat_tarball = fetch(args, cravat_entry, os.path.join(lib.work_dir, "downloads"))
-                logger.info("unpacking {} (takes a while)".format(cravat_tarball))
-                safe_extract(cravat_tarball, mut_dir, "cravat")
-                os.unlink(cravat_tarball)
-        elif args.no_cravat:
-            logger.info("not installing OpenCRAVAT (--no_cravat): run ctat_mutations with --no_cravat")
+        ## optional parts of the release (eg. an OpenCRAVAT module library, an AlphaMissense vcf), each either
+        ## a file put in ctat_mutation_lib/ or a tar archive holding one directory of ctat_mutation_lib/.
+        ## A part already installed from the same file is moved over instead of being downloaded again.
+        extras = rel.get("extras", [])
+        installed_extras = installed.get("extras", {})
+        extras_md5 = {}
+        reuse = []
+        for extra in extras:
+            name, dest = extra["name"], extra["dest"]
+            if name in args.skip:
+                logger.info("not installing {} (--skip)".format(name))
+                continue
+            old_path = os.path.join(old_mut_dir, dest)
+            if not args.force and installed_extras.get(name) == extra["md5"] and os.path.exists(old_path):
+                reuse.append(dest)
+            else:
+                downloaded = fetch(args, extra, os.path.join(lib.work_dir, "downloads"))
+                if extra.get("type") == "tar":
+                    logger.info("unpacking {} (takes a while)".format(downloaded))
+                    safe_extract(downloaded, mut_dir, dest)
+                    os.unlink(downloaded)
+                else:
+                    os.replace(downloaded, os.path.join(mut_dir, dest))
+            extras_md5[name] = extra["md5"]
 
         ## swap in
-        if reuse_cravat:
-            logger.info("keeping the installed OpenCRAVAT bundle (same release)")
-            os.rename(os.path.join(old_mut_dir, "cravat"), os.path.join(mut_dir, "cravat"))
+        for dest in reuse:
+            logger.info("keeping the installed {} (same release)".format(dest))
+            os.rename(os.path.join(old_mut_dir, dest), os.path.join(mut_dir, dest))
         if os.path.exists(old_mut_dir):
             if args.no_keep_previous:
                 trash = old_mut_dir + ".removing.{}".format(timestamp())
@@ -644,7 +659,7 @@ def cmd_install_mutation_lib(lib, args):
 
         info = {"release": release_name, "previous": prev,
                 "cosmic": os.path.exists(os.path.join(old_mut_dir, "cosmic.vcf.gz")),
-                "cravat_md5": cravat_md5 if os.path.isdir(os.path.join(old_mut_dir, "cravat")) else None}
+                "extras": extras_md5}
         if rel.get("tarball", {}).get("md5"):
             info["tarball_md5"] = rel["tarball"]["md5"]
         lib.record("mutation_lib", info, "install-mutation-lib")
