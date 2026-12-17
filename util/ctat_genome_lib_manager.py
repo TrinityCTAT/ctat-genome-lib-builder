@@ -578,7 +578,11 @@ def cmd_install_mutation_lib(lib, args):
             ", ".join(sorted(unknown)), ", ".join(part_names) or "none"))
 
     installed = lib.read_manifest().get("components", {}).get("mutation_lib", {})
+    ## installed already: the same release, from the same tarball, with the same optional parts
+    wanted_extras = {e["name"]: e["md5"] for e in rel.get("extras", []) if extra_part(e) not in args.skip}
     if (installed.get("release") == release_name and os.path.isdir(lib.file("ctat_mutation_lib"))
+            and installed.get("tarball_md5") == rel.get("tarball", {}).get("md5")
+            and installed.get("extras", {}) == wanted_extras
             and not args.force):
         logger.info("mutation lib {} is already installed (use --force to reinstall)".format(release_name))
         return
