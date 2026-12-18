@@ -1,6 +1,6 @@
 {
   "catalog_format": 1,
-  "updated": "2026-12-16",
+  "updated": "2026-12-18",
   "about": "Releases of the CTAT genome libs and supplements, read by ctat-genome-lib-builder/util/ctat_genome_lib_manager.py. Paths are relative to https://data.broadinstitute.org/Trinity/CTAT_RESOURCE_LIB/",
   "genome_libs": {
     "GRCh38": {
@@ -89,6 +89,15 @@
               "md5": "f76f8053dd8d541b309427c06e1c056e",
               "size": 700553,
               "part": "alphamissense"
+            },
+            {
+              "name": "pon",
+              "type": "tar",
+              "dest": "pon",
+              "path": "MUTATION_LIB_SUPPLEMENT/ctat_dv_pon_artifacts.GRCh38.Dec2026.tar.gz",
+              "md5": "05a8755ee96ed7e4936def60206c356e",
+              "size": 4493553,
+              "note": "Panels of recurrent technical artifacts for ctat-mutations-DV, one per sequencing technology. For annotating variant calls, not for filtering them."
             }
           ]
         }
